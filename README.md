@@ -20,13 +20,12 @@ to the frequency-domain architectures of discrete-time systems:
 
 It is published in two forms that are kept in step:
 
-- **As a web site**, one page per chapter, in the same design family as the
-  [Tarlac IMPACT Lab](https://github.com/PLACEHOLDER/tarlac-impact-lab) site:
+- **As a web site**, one page per chapter:
   the lectures, with boxed definitions and theorems, worked examples and
   figures; the chapter assessment questions converted to worked examples with
   collapsed solutions; and optional Python demos. Start at [`index.html`](index.html);
   once GitHub Pages is switched on (see below) the site is at
-  <https://PLACEHOLDER.github.io/Signals-and-Systems/>.
+  <https://MangBuchokoy.github.io/Signals-and-Systems/>.
 - **As plain files**: the lectures, exercises and solutions as GitHub-flavoured
   Markdown (every formula renders on github.com).
 
