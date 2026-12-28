@@ -75,7 +75,7 @@ README.md                        this file
 
 The site is plain static HTML at the repository root. In the repository settings
 choose **Pages → Deploy from a branch → main / (root)** and the course will be
-served at <https://PLACEHOLDER.github.io/Signals-and-Systems/>.
+served at <https://MangBuchokoy.github.io/Signals-and-Systems/>.
 
 The `.nojekyll` file is included so GitHub Pages serves the HTML files directly
 without Jekyll processing.
