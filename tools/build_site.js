@@ -1,13 +1,28 @@
 // ============================================================================
-// ECEP353 course site builder
+// ECEP353 course site builder (v2)
 // Converts LaTeX chapter sources into static HTML pages (KaTeX-rendered math),
 // mirrors the Open-Source Linear Algebra layout with the Tarlac IMPACT Lab
 // color palette, and generates index.html, chapter pages, worked-examples.html,
-// figures.html, CSS/JS assets, README.md and LICENSE.
+// figures.html, CSS/JS assets.
+//
+// v2 changes (readability + figures update):
+//   * every figure gets bespoke inline SVG art (tools/figures.js) matched to
+//     its caption — no more identical placeholder curves
+//   * LaTeX figure blocks are consumed completely (no leaked \end{figure})
+//   * the assessment region is stripped out of the last teaching section
+//     (it used to leak there as raw text) and is re-rendered instead as
+//     collapsible inline exercises placed inside the section that teaches the
+//     topic each question tests; the end-of-chapter section is now a pointer
+//   * inline "<strong>Example:</strong>" paragraphs are restyled into
+//     structured worked-example boxes (statement / steps / result)
+//   * two collapsible Python activities (Ch1 §1.2 and §1.8)
+//   * CSS array synced with the refined on-disk stylesheet plus new component
+//     styles, so a rebuild no longer regresses the index cards
 // ============================================================================
 
 const fs = require('fs');
 const path = require('path');
+const FIGS = require('./figures.js');
 
 const SRC = path.resolve('C:\\Users\\Rommel Gadia\\Downloads\\SignalsGit\\ECEP353 (1)');
 const OUT = path.resolve('C:\\Users\\Rommel Gadia\\Downloads\\SignalsGit\\ECEP353');
@@ -39,6 +54,97 @@ const CHAPTERS = [
 ];
 
 // --------------------------------------------------------------------------
+// Assessment placement map: QSEC[chapter][questionNumber] = section index (1-based)
+// Each question is embedded as a collapsible exercise at the end of the
+// section that teaches the topic it tests.
+// --------------------------------------------------------------------------
+const QSEC = {
+  1: { 1:2, 2:2, 3:2, 4:3, 5:2, 6:2, 7:8, 8:2, 9:1, 10:2, 11:6, 12:6, 13:5, 14:8, 15:4, 16:6, 17:8, 18:7, 19:6, 20:6 },
+  2: { 1:10, 2:13, 3:15, 4:12, 5:13, 6:4, 7:4, 8:15, 9:3, 10:3, 11:9, 12:7, 13:7, 14:8, 15:8, 16:15, 17:9, 18:7, 19:8, 20:9,
+       21:11, 22:12, 23:13, 24:13, 25:13, 26:14, 27:14, 28:11, 29:11, 30:11, 31:14, 32:15, 33:14, 34:14, 35:14, 36:15, 37:13, 38:14, 39:12, 40:4 },
+  3: { 1:9, 2:13, 3:6, 4:8, 5:3, 6:4, 7:4, 8:13, 9:7, 10:5, 11:5, 12:6, 13:5, 14:8, 15:7, 16:7, 17:8, 18:11, 19:4, 20:7,
+       21:9, 22:10, 23:10, 24:7, 25:12, 26:12, 27:10, 28:10, 29:12, 30:13 },
+  4: { 1:1, 2:2, 3:4, 4:2, 5:2, 6:4, 7:3, 8:3, 9:2, 10:3 },
+  5: { 1:2, 2:3, 3:3, 4:3, 5:3, 6:3, 7:4, 8:3, 9:3, 10:4, 11:6, 12:7, 13:7, 14:8, 15:8, 16:9, 17:8, 18:7, 19:7, 20:6,
+       21:9, 22:10, 23:11, 24:11, 25:12, 26:9, 27:12, 28:7, 29:9, 30:10 },
+  6: { 1:1, 2:1, 3:2, 4:2, 5:3, 6:3, 7:4, 8:4, 9:5, 10:5 },
+};
+
+// --------------------------------------------------------------------------
+// Python activities: LABS[chapter][sectionIndex] = list of lab objects
+// --------------------------------------------------------------------------
+function codeBlock(lines) { return '<pre class="code"><code>' + lines.join('\n') + '</code></pre>'; }
+
+const LABS = {
+  1: {
+    2: [{
+      title: 'Classify signals numerically (NumPy)',
+      body:
+        '<p>Type the script below into a Python file or Jupyter notebook and run it. ' +
+        'It reproduces the two classification tests from this section: the rational-ratio periodicity test for discrete sinusoids, and the energy-versus-power test for a decaying sequence.</p>\n' +
+        codeBlock([
+          'from fractions import Fraction',
+          'import numpy as np',
+          '',
+          'def dt_period(p, q):',
+          '    """Fundamental period N of x[n] = cos((p/q)*pi*n).',
+          '',
+          '    A DT sinusoid is periodic iff Omega/(2*pi) is rational;',
+          '    the period is the denominator of that reduced fraction."""',
+          '    r = Fraction(p, q) / 2          # Omega / (2*pi), kept exact',
+          '    return r.denominator            # smallest N with Omega*N = 2*pi*m',
+          '',
+          'print(dt_period(3, 8))    # 16  (the worked example above)',
+          'print(dt_period(5, 6))    # 12',
+          'print(dt_period(1, 4))    # 8',
+          '',
+          '# Energy vs power of x[n] = a**n u[n]  (a decaying energy signal)',
+          'a = 0.5',
+          'n = np.arange(0, 200)',
+          'x = a ** n',
+          'E = float(np.sum(np.abs(x) ** 2))',
+          'print(f"E = {E:.6f}   theory: 1/(1-a^2) = {1/(1 - a*a):.6f}")',
+          'print(f"P ~ {E/len(n):.8f}  -> energy signal, zero average power")',
+        ]) +
+        '\n<p class="py-note"><strong>What you should see:</strong> 16, 12 and 8; then ' +
+        '<span class="nb">E = 1.333333</span> (matching 1/(1−0.25) = 4/3 from Question 6) and a vanishing average power. ' +
+        'Change the ratios to irrational multiples (e.g. pass <span class="nb">p/q = 1/√2</span> by hand) and confirm the periodicity test can no longer be satisfied.</p>',
+    }],
+    8: [{
+      title: 'Verify convolution numerically (NumPy)',
+      body:
+        '<p>This script is the discrete twin of the continuous example in this section: a unit step convolved with a decaying exponential. ' +
+        'It also checks the width property — convolving a 4-sample rectangle with a 9-sample triangle must produce L₁ + L₂ − 1 = 12 samples.</p>\n' +
+        codeBlock([
+          'import numpy as np',
+          '',
+          '# Discrete twin of the Section 1.8 example:',
+          '# x = unit step u[n], h = decaying exponential a**n u[n]',
+          'a = 0.6',
+          'n = np.arange(0, 12)',
+          'x = np.ones(12)              # u[n]',
+          'h = a ** n                   # h[n]',
+          'y = np.convolve(x, h)        # linear convolution',
+          '',
+          'theory = (1 - a ** (n + 1)) / (1 - a)   # sum_{k=0}^{n} a**k',
+          'print("n  :", n)',
+          'print("y  :", np.round(y[:12], 4))',
+          'print("max |y - theory| =", float(np.max(np.abs(y[:12] - theory))))',
+          '',
+          '# Rectangle * triangle: output length = L1 + L2 - 1',
+          'rect = np.ones(4)',
+          'tri  = np.array([0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0])',
+          'z = np.convolve(rect, tri)',
+          'print("rect * tri:", z, " length =", len(z))',
+        ]) +
+        '\n<p class="py-note"><strong>What you should see:</strong> y grows <span class="nb">[1.  1.6  1.96  2.176  ...]</span> toward ' +
+        '<span class="nb">1/(1−a) = 2.5</span>, mirroring the continuous result <span class="nb">y(t) = (1 − e^(−at))/a</span> ' +
+        'rising toward 1/a; the numerical error against the closed form is at machine precision, and the rectangle–triangle output is exactly 12 samples long.</p>',
+    }],
+  },
+};
+
+// --------------------------------------------------------------------------
 // LaTeX -> HTML body conversion
 // --------------------------------------------------------------------------
 
@@ -50,7 +156,18 @@ function cleanBody(body) {
     .replace(/\\hspace\{[^}]*\}/g, '')
     .replace(/\\noindent/g, '')
     .replace(/\\hangindent=[0-9.]+[a-z]*/g, '')
+    .replace(/\\centering/g, '')
     .trim();
+}
+
+// Safety net AFTER the figure pass: anything the figure matcher did not
+// consume (stray environments) must not leak into the HTML as raw LaTeX.
+function stripLeftoverFigureBits(body) {
+  return body
+    .replace(/\\caption\{(?:[^{}]|\{[^{}]*\})*\}/g, '')
+    .replace(/\\(begin|end)\{figure\}/g, '')
+    .replace(/\\(begin|end)\{tikzpicture\}/g, '')
+    .replace(/\\section\*\{[^}]*\}/g, '');
 }
 
 function displayMath(body) {
@@ -78,23 +195,33 @@ function lists(body) {
 }
 
 let figCounter = 0;
+
+function genericFigBody(id) {
+  return '<path class="c1" d="M120,280 Q320,160 520,280" fill="none" stroke="#2A3FA6" stroke-width="2.5"/>' +
+    '<path class="c2" d="M120,300 Q250,220 470,300" fill="none" stroke="#8F5212" stroke-width="2"/>' +
+    '<text class="lb" x="618" y="290" text-anchor="end">t</text>' +
+    '<text class="lb" x="56" y="26" text-anchor="middle">x(t)</text>';
+}
+
+function figSvg(id, caption) {
+  var fn = FIGS[figCounter];
+  var inner = fn ? fn(id) : genericFigBody(id);
+  if (!fn) console.log('  (warning: no bespoke art for ' + id + ')');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" class="cfig" data-fig="' + id + '">' +
+    '<title>' + escHtml(caption) + '</title>' +
+    '<defs><marker id="ah-' + id + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 Z" fill="#5A5D66"/></marker></defs>' +
+    '<rect class="bg" width="640" height="360" rx="4"/>' +
+    inner +
+    '</svg>';
+}
+
 function figures(body) {
-  return body.replace(/\\begin\{figure\}[^}]*\\centering\s*\\begin\{tikzpicture\}(.*?)\\end\{tikzpicture\}\s*\\caption\{(.*?)\}/gs, function(m, tikz, caption) {
+  // Consume the whole figure environment: begin{figure} ... caption{...} ... end{figure}
+  return body.replace(/\\begin\{figure\}[\s\S]*?\\caption\{((?:[^{}]|\{[^{}]*\})*?)\}[\s\S]*?\\end\{figure\}/g, function(m, caption) {
     figCounter++;
     var id = 'fig-' + figCounter;
     var cap = escHtml(caption.trim());
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" class="cfig" data-fig="' + id + '">' +
-      '<title>' + cap + '</title>' +
-      '<defs><marker id="ah-' + id + '-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 Z" fill="#5A5D66"/></marker></defs>' +
-      '<rect class="bg" width="640" height="360" rx="4"/>' +
-      '<path class="ax" d="M34,304 L608,304" marker-end="url(#ah-' + id + '-g)"/>' +
-      '<path class="ax" d="M34,304 L34,16" marker-end="url(#ah-' + id + '-g)"/>' +
-      '<path class="c1" d="M120,280 Q320,160 520,280" fill="none" stroke="#2A3FA6" stroke-width="2.5"/>' +
-      '<path class="c2" d="M120,300 Q250,220 470,300" fill="none" stroke="#8F5212" stroke-width="2"/>' +
-      '<text class="lb" x="618" y="290" text-anchor="end">t</text>' +
-      '<text class="lb" x="56" y="26" text-anchor="middle">x(t)</text>' +
-      '<text class="lb" x="180" y="318" text-anchor="middle">time</text>' +
-      '</svg>';
+    var svg = figSvg(id, caption.trim());
     return '<figure data-live="' + id + '"><div class="board plot wide" data-fig="' + id + '">' + svg + '</div><figcaption>' + cap + '</figcaption></figure>';
   });
 }
@@ -124,8 +251,46 @@ function headings(body) {
   return body;
 }
 
+// Restyle inline "<strong>Example:</strong> ..." text into structured
+// worked-example boxes: statement, step lines, and a highlighted result.
+function buildExampleBox(headWord, inner) {
+  var title = String(headWord).replace(/^Example[:\s]*/i, '').trim();
+  var lines = String(inner).split(/<br>\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!lines.length) return null;
+  var statement = lines.shift();
+  var result = null;
+  if (lines.length) {
+    var lastText = lines[lines.length - 1].replace(/<[^>]+>/g, '');
+    if (/^(Result|Resulting|Therefore|Hence|Thus|The )/i.test(lastText) ||
+        /is (definitively |strictly )?(periodic|classified|an energy|a power)|fundamental period is|Total Average Power|The transformed signal/i.test(lastText)) {
+      result = lines.pop();
+    }
+  }
+  var html = '<div class="example">' +
+    '<div class="ex-head"><span class="ex-tag">Worked example</span>' +
+    (title ? '<span class="ex-title">' + title + '</span>' : '') + '</div>' +
+    '<p class="ex-q">' + statement + '</p>';
+  html += lines.map(function (l) { return '<p class="ex-step">' + l + '</p>'; }).join('');
+  if (result) html += '<p class="ex-res">' + result + '</p>';
+  return html + '</div>';
+}
+
+function restyleExamples(body) {
+  // pass 1: examples that are proper <p> paragraphs
+  body = body.replace(/<p><strong>(Example[^<]*)<\/strong>([\s\S]*?)<\/p>/g, function (m, h, inner) {
+    return buildExampleBox(h, inner) || m;
+  });
+  // pass 2: orphan examples that follow a block element (unwrapped source chunk
+  // that began with a display equation), i.e. no <p> wrapper exists
+  body = body.replace(/<strong>(Example[^<]*)<\/strong>([\s\S]*?)(?=<p[ >]|<div[ >]|<h[1-6][ >]|<figure|<details|<ol>|<ul>|$)/g, function (m, h, inner) {
+    return buildExampleBox(h, inner) || m;
+  });
+  return body;
+}
+
 function latexToHtml(body) {
   body = figures(body);
+  body = stripLeftoverFigureBits(body);
   body = displayMath(body);
   body = lists(body);
   body = headings(body);
@@ -147,12 +312,21 @@ function latexToHtml(body) {
   }
   body = out.join('\n');
   body = body.replace(/<p><\/p>/g, '');
+  body = restyleExamples(body);
   return body;
 }
 
 // --------------------------------------------------------------------------
 // Assessment extraction
 // --------------------------------------------------------------------------
+
+// Remove the assessment region (questions + answers) from teaching content so
+// it is not rendered twice; it is re-rendered as inline exercises instead.
+function stripAssessment(body) {
+  var cut = body.search(/\\section\*\{Chapter Assessment\}|\\textbf\{Question 1:\}/);
+  if (cut >= 0) body = body.slice(0, cut);
+  return body;
+}
 
 function extractAssessment(body) {
   var questions = {};
@@ -173,7 +347,7 @@ function extractAssessment(body) {
   for (var i = 1; i < aParts.length; i += 2) {
     var num = parseInt(aParts[i], 10);
     var text = (aParts[i + 1] || '').trim();
-    var cut = text.search(/\\textbf\{Answer \d+:\}|\\newpage/);
+    var cut = text.search(/\\textbf\{Answer \d+:\}|\\newpage|\\section\*\{/);
     if (cut >= 0) text = text.slice(0, cut).trim();
     answers[num] = text;
   }
@@ -184,6 +358,43 @@ function extractAssessment(body) {
     out.push({ num: num, question: questions[num] || '', answer: answers[num] || '' });
   }
   return out;
+}
+
+// Short human label for an exercise summary line, derived from the question.
+function shortLabel(q) {
+  var t = String(q)
+    .replace(/\$[^$]*\$/g, ' ')
+    .replace(/\\[a-zA-Z]+(\[[^\]]*\])?\{[^{}]*\}/g, ' ')
+    .replace(/[{}\\$~%^_]/g, ' ');
+  t = t.replace(/\s+/g, ' ').trim();
+  var words = t.split(' ');
+  var label = words.slice(0, 7).join(' ');
+  if (label.length > 58) label = label.slice(0, 55) + '\u2026';
+  return label;
+}
+
+function answerHtml(answer) {
+  return answer
+    ? '<div class="sol">' + latexToHtml(cleanBody(answer)) + '</div>'
+    : '<div class="sol"><em>Solution to be supplied.</em></div>';
+}
+
+function exerciseBlock(num, question, answer) {
+  var qHtml = latexToHtml(cleanBody(question));
+  // strip a leading <p> ... </p> wrapper so we don't double-wrap
+  if (/^<p>([\s\S]*)<\/p>$/.test(qHtml)) qHtml = qHtml.slice(3, qHtml.length - 4);
+  return '<details class="exercise" id="q' + num + '">\n' +
+    '  <summary><span class="pn">Exercise ' + num + '</span><span class="ex-topic">' + escHtml(shortLabel(question)) + '</span></summary>\n' +
+    '  <div class="prob-body">' + qHtml + '</div>\n' +
+    '  ' + answerHtml(answer) + '\n' +
+    '</details>';
+}
+
+function labHtml(lab) {
+  return '<details class="pylab">\n' +
+    '  <summary><span class="py-tag">Python activity</span><span class="py-title">' + escHtml(lab.title) + '</span></summary>\n' +
+    '  <div class="py-body">\n' + lab.body + '\n  </div>\n' +
+    '</details>';
 }
 
 // --------------------------------------------------------------------------
@@ -253,9 +464,9 @@ var CSS = [
 '  --ink-soft:#334155;',
 '  --ink-faint:#64748B;',
 '  --rule:#C7D2DE;',
-'  --arrow:#0052CC;',
+'  --arrow:#0052CC;        /* drafting cobalt blue */',
 '  --arrow-soft:#7FA9E6;',
-'  --amber:#8F5212;',
+'  --amber:#8F5212;        /* special notes, used sparingly */',
 '  --amber-wash:#F6ECDC;',
 '  --blue-wash:#EBEDF8;',
 '  --code-bg:#0F172A;',
@@ -266,8 +477,18 @@ var CSS = [
 '}',
 '*{box-sizing:border-box}',
 'html{-webkit-text-size-adjust:100%}',
-'body{margin:0;background:var(--paper);color:var(--ink);font-family:"Newsreader",Georgia,serif;font-size:20px;font-weight:460;line-height:1.62;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;}',
-'body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:34px 34px;opacity:.32;-webkit-mask-image:radial-gradient(circle at 50% 30%,#000 0,transparent 78%);mask-image:radial-gradient(circle at 50% 30%,#000 0,transparent 78%);}',
+'body{',
+'  margin:0;background:var(--paper);color:var(--ink);',
+'  font-family:"Newsreader",Georgia,serif;font-size:20px;font-weight:460;',
+'  line-height:1.62;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;',
+'}',
+'body::before{',
+'  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;',
+'  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);',
+'  background-size:34px 34px;opacity:.32;',
+'  -webkit-mask-image:radial-gradient(circle at 50% 30%,#000 0,transparent 78%);',
+'  mask-image:radial-gradient(circle at 50% 30%,#000 0,transparent 78%);',
+'}',
 '.wrap{position:relative;z-index:1}',
 '.measure{max-width:var(--maxw);margin-inline:auto;padding-inline:26px}',
 'p{margin:0 0 1.15em}',
@@ -276,22 +497,45 @@ var CSS = [
 'a{color:var(--arrow);text-decoration-thickness:1px;text-underline-offset:2px}',
 'h1,h2,h3{font-family:"Fraunces",Georgia,serif;font-weight:500;line-height:1.08;letter-spacing:-.01em}',
 '.hero{padding:72px 0 30px;border-bottom:1px solid var(--rule)}',
-'.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:22px;}',
+'.eyebrow{',
+'  font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.22em;',
+'  text-transform:uppercase;color:var(--ink-faint);margin-bottom:22px;',
+'}',
 '.hero h1{font-size:clamp(38px,7vw,70px);margin:0 0 .35em;font-weight:500}',
 '.hero h1 .q{color:var(--arrow)}',
 '.lede{font-size:clamp(19px,2.4vw,23px);color:var(--ink-soft);max-width:38ch;margin:0}',
 '.section{padding:54px 0}',
 '.section + .section{border-top:1px solid var(--rule)}',
-'.sec-no{font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--arrow);margin-bottom:12px;}',
+'.sec-no{',
+'  font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.2em;',
+'  text-transform:uppercase;color:var(--arrow);margin-bottom:12px;',
+'}',
 '.section h2{font-size:clamp(27px,4vw,36px);margin:0 0 .7em;max-width:24ch}',
 '.section h3{font-size:21px;margin:1.9em 0 .5em;font-weight:600}',
 'figure{margin:34px 0;text-align:center}',
-'.board{background:radial-gradient(circle at 50% 40%,#fff 0,var(--paper-2) 120%);border:1px solid var(--rule);border-radius:3px;padding:26px 18px 18px;position:relative;overflow:hidden;}',
-'.board::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;opacity:.5;}',
+'.board{',
+'  background:radial-gradient(circle at 50% 40%,#fff 0,var(--paper-2) 120%);',
+'  border:1px solid var(--rule);border-radius:3px;padding:26px 18px 18px;',
+'  position:relative;overflow:hidden;',
+'}',
+'.board::before{',
+'  content:"";position:absolute;inset:0;pointer-events:none;',
+'  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);',
+'  background-size:22px 22px;opacity:.5;',
+'}',
 '.board svg{position:relative;display:block;width:100%;height:auto;max-width:470px;margin-inline:auto}',
-'figcaption{font-size:15.5px;color:var(--ink-soft);margin-top:14px;line-height:1.5;max-width:54ch;margin-inline:auto;font-style:italic;}',
-'.box{border:1px solid var(--rule);border-left:3px solid var(--arrow);background:var(--blue-wash);border-radius:3px;padding:22px 24px;margin:30px 0;}',
-'.box .tag{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--arrow);display:block;margin-bottom:10px;}',
+'figcaption{',
+'  font-size:15.5px;color:var(--ink-soft);margin-top:14px;line-height:1.5;',
+'  max-width:54ch;margin-inline:auto;font-style:italic;',
+'}',
+'.box{',
+'  border:1px solid var(--rule);border-left:3px solid var(--arrow);',
+'  background:var(--blue-wash);border-radius:3px;padding:22px 24px;margin:30px 0;',
+'}',
+'.box .tag{',
+'  font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.18em;',
+'  text-transform:uppercase;color:var(--arrow);display:block;margin-bottom:10px;',
+'}',
 '.box.amber{border-left-color:var(--amber);background:var(--amber-wash)}',
 '.box.amber .tag{color:var(--amber)}',
 '.box p:last-child{margin-bottom:0}',
@@ -306,20 +550,34 @@ var CSS = [
 '.prob:first-of-type{border-top:none;padding-top:0;margin-top:28px}',
 '.prob-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}',
 '.prob-head .pn{font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--arrow);font-weight:500}',
+'.prob-head .tier{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;border:1px solid var(--rule);border-radius:20px;padding:2px 10px}',
 '.prob-body p{margin:0 0 .9em}',
 '.prob-body ol{margin:.3em 0 .9em;padding-left:1.5em}',
 '.prob-body ol li{margin:.35em 0}',
 '.prob > details{border:none;background:transparent;padding:0;margin:18px 0 0}',
-'.prob > details > summary{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border:1px solid var(--arrow);border-radius:22px;color:var(--arrow);font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.06em;font-weight:400;cursor:pointer;transition:background .15s;list-style:none}',
+'.prob > details > summary{',
+'  display:inline-flex;align-items:center;gap:8px;padding:8px 18px;',
+'  border:1px solid var(--arrow);border-radius:22px;color:var(--arrow);',
+'  font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.06em;font-weight:400;',
+'  cursor:pointer;transition:background .15s;list-style:none;',
+'}',
 '.prob > details > summary::-webkit-details-marker{display:none}',
 '.prob > details > summary:hover{background:var(--blue-wash)}',
 '.prob > details > summary::before{content:"+ ";font-weight:500}',
 '.prob > details[open] > summary::before{content:"\\2212  "}',
-'.prob .sol{border-left:3px solid var(--arrow);background:var(--blue-wash);border-radius:0 3px 3px 0;margin-top:16px;padding:20px 24px;font-size:18.5px;color:var(--ink-soft);line-height:1.6}',
+'.prob .sol{',
+'  border-left:3px solid var(--arrow);background:var(--blue-wash);',
+'  border-radius:0 3px 3px 0;margin-top:16px;padding:20px 24px;',
+'  font-size:18.5px;color:var(--ink-soft);line-height:1.6;',
+'}',
 '.prob .sol strong{color:var(--ink)}',
 '.prob .sol p{margin:0 0 .9em}',
-'.solbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:26px 0 0;font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.06em;color:var(--ink-faint)}',
-'.solbar button{font:inherit;letter-spacing:.06em;color:var(--arrow);background:#fff;border:1px solid var(--rule);border-radius:20px;padding:5px 14px;cursor:pointer}',
+'.solbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:26px 0 0;',
+'  font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.06em;color:var(--ink-faint)}',
+'.solbar button{',
+'  font:inherit;letter-spacing:.06em;color:var(--arrow);background:#fff;',
+'  border:1px solid var(--rule);border-radius:20px;padding:5px 14px;cursor:pointer;',
+'}',
 '.solbar button:hover{border-color:var(--arrow)}',
 '.crumbs{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.04em;color:var(--ink-faint);margin-bottom:30px}',
 '.crumbs b{color:var(--arrow);font-weight:500}',
@@ -334,11 +592,106 @@ var CSS = [
 '.toc li{margin:.22em 0;break-inside:avoid}',
 '.toc a{color:var(--ink);text-decoration:none}',
 '.toc a:hover{color:var(--arrow);text-decoration:underline}',
-'footer{padding:40px 0 70px;color:var(--ink-faint);font-size:14.5px;font-family:"IBM Plex Mono",monospace;letter-spacing:.03em;text-align:center}',
+'footer{padding:40px 0 70px;color:var(--ink-faint);font-size:14.5px;',
+'  font-family:"IBM Plex Mono",monospace;letter-spacing:.03em;text-align:center}',
 '::selection{background:#d7ddf6}',
 ':focus-visible{outline:2px solid var(--arrow);outline-offset:3px;border-radius:2px}',
-'@media (max-width:560px){body{font-size:18.5px}.hero{padding:48px 0 22px}.section{padding:42px 0}.toc ul{columns:1}}',
-'@media print{.solbar,.copy,.pytoggle{display:none}html.js .tex:not(.ok){visibility:visible}}'
+'@media (max-width:560px){',
+'  body{font-size:18.5px}',
+'  .hero{padding:48px 0 22px}',
+'  .section{padding:42px 0}',
+'  .toc ul{columns:1}',
+'  .card{padding:22px 20px}',
+'}',
+'@media print{',
+'  .solbar,.copy,.pytoggle{display:none}',
+'  html.js .tex:not(.ok){visibility:visible}',
+'}',
+/* ---------- index page ---------- */
+'.home .hero{padding:76px 0 44px}',
+'.home .hero h1{font-size:clamp(40px,7.4vw,76px);margin:0 0 .3em}',
+'.home .lede{max-width:44ch;margin:0 0 26px}',
+'.cards{display:grid;gap:18px;margin-top:34px}',
+'.card{display:block;text-decoration:none;color:inherit;border:1px solid var(--rule);border-radius:4px;background:#fff;',
+'  padding:26px 28px;position:relative;transition:border-color .15s, transform .15s, box-shadow .15s}',
+'.card:hover{border-color:var(--arrow);transform:translateY(-2px);box-shadow:0 6px 22px rgba(0,82,204,.09)}',
+'.card:focus-visible{outline:2px solid var(--arrow);outline-offset:3px}',
+'.card .no{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--arrow);display:block;margin-bottom:10px}',
+'.card h2{font-size:clamp(23px,3.2vw,29px);margin:0 0 .35em;max-width:none}',
+'.card .blurb{color:var(--ink-soft);font-size:17.5px;margin:0 0 14px;max-width:58ch}',
+'.card .topics{display:flex;flex-wrap:wrap;gap:8px}',
+'.card .topics span{font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);border:1px solid var(--rule);border-radius:20px;padding:3px 10px}',
+'.card .topics span.py{color:var(--amber);border-color:#E3C9A2}',
+'.card .go{position:absolute;right:24px;top:26px;font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--arrow);opacity:0;transform:translateX(-6px);transition:.18s}',
+'.card:hover .go{opacity:1;transform:none}',
+'.card.review{background:var(--paper-2)}',
+'.how{border:1px solid var(--rule);border-left:3px solid var(--arrow);background:var(--blue-wash);border-radius:3px;padding:22px 24px;margin-top:44px;font-size:18px;color:var(--ink-soft)}',
+'.how .tag{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--arrow);display:block;margin-bottom:10px}',
+'.how strong{color:var(--ink);font-weight:650}',
+'.how p:last-child{margin-bottom:0}',
+/* ---------- inline SVG figures ---------- */
+'.cfig .bg{fill:#FBFCFE;stroke:var(--rule)}',
+'.cfig text{font-family:"IBM Plex Mono",monospace}',
+'.cfig .lb{font-size:15px;fill:#334155}',
+'.cfig .sm{font-size:12.5px;fill:#64748B}',
+'.cfig .ax{stroke:#5A5D66;stroke-width:1.4;fill:none}',
+'.cfig .wire{stroke:var(--arrow);stroke-width:1.8;fill:none}',
+'.cfig .c1{stroke:#2A3FA6;stroke-width:2.6;fill:none}',
+'.cfig .c2{stroke:#8F5212;stroke-width:2.2;fill:none}',
+'.cfig .c3{stroke:#0E7C66;stroke-width:2.2;fill:none}',
+'.cfig .c4{stroke:#B3352B;stroke-width:2.2;fill:none}',
+'.cfig .stem{stroke:#2A3FA6;stroke-width:2.4;fill:none}',
+'.cfig .dot{fill:#2A3FA6;stroke:none}',
+'.cfig .fillb{fill:#2A3FA6;opacity:.12;stroke:none}',
+'.cfig .filla{fill:#8F5212;opacity:.14;stroke:none}',
+'.cfig .spec{fill:#2A3FA6;opacity:.16;stroke:none}',
+'.cfig .specr{fill:#B3352B;opacity:.14;stroke:none}',
+'.cfig .fillr{fill:#B3352B;opacity:.32;stroke:none}',
+'.cfig .roc{fill:#2A3FA6;opacity:.09;stroke:none}',
+'.cfig .blk{fill:#fff;stroke:#5A5D66;stroke-width:1.4}',
+'.cfig .gain{fill:var(--blue-wash);stroke:#5A5D66;stroke-width:1.4}',
+'.cfig .uc{fill:none;stroke:#334155;stroke-width:1.3;stroke-dasharray:5 4}',
+'.cfig .dash{stroke-dasharray:6 5}',
+'.cfig .pole{stroke:#B3352B;stroke-width:2.4;fill:none}',
+'.cfig .zero{stroke:#0E7C66;stroke-width:2.2;fill:none}',
+'html.js .cfig .dr{stroke-dasharray:var(--len,420);stroke-dashoffset:var(--len,420)}',
+'html.js .board.draw .cfig .dr{animation:figdraw 1.2s ease-out forwards}',
+'@keyframes figdraw{to{stroke-dashoffset:0}}',
+/* ---------- worked-example boxes (inline examples) ---------- */
+'.example{border:1px solid #E3C9A2;border-left:3px solid var(--amber);background:var(--amber-wash);border-radius:3px;padding:18px 22px 8px;margin:30px 0}',
+'.example .ex-head{display:flex;align-items:baseline;gap:12px;margin-bottom:10px;flex-wrap:wrap}',
+'.example .ex-tag{font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}',
+'.example .ex-title{font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:19px;color:var(--ink)}',
+'.example .ex-q{font-size:19px;color:var(--ink)}',
+'.example .ex-step{margin:0 0 .7em;padding-left:14px;border-left:2px solid #E3C9A2;font-size:18.5px;color:var(--ink-soft)}',
+'.example .ex-res{margin:.9em 0 .6em;padding:12px 16px;background:#fff;border:1px solid #E3C9A2;border-radius:3px;font-size:18.5px;color:var(--ink)}',
+'.example p:last-child{margin-bottom:.4em}',
+/* ---------- inline assessment exercises ---------- */
+'.exercise{border:1px solid var(--rule);border-radius:4px;background:#fff;margin:26px 0}',
+'.exercise > summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.06em}',
+'.exercise > summary::-webkit-details-marker{display:none}',
+'.exercise > summary:hover{background:var(--blue-wash)}',
+'.exercise > summary::after{content:"+";margin-left:auto;color:var(--arrow);font-weight:500}',
+'.exercise[open] > summary::after{content:"\\2212"}',
+'.exercise .pn{color:var(--arrow);letter-spacing:.14em;text-transform:uppercase;font-size:12.5px;white-space:nowrap}',
+'.exercise .ex-topic{color:var(--ink-faint);font-size:12px;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+'.exercise .prob-body{padding:2px 18px 6px;font-size:18.5px}',
+'.exercise .sol{border-left:3px solid var(--arrow);background:var(--blue-wash);border-radius:0 3px 3px 0;margin:14px 18px 18px;padding:18px 22px;font-size:18px;color:var(--ink-soft);line-height:1.6}',
+'.exercise .sol p{margin:0 0 .9em}',
+'.exercise .sol strong{color:var(--ink)}',
+/* ---------- python activities ---------- */
+'.pylab{border:1px solid var(--rule);border-left:3px solid var(--arrow);background:#fff;border-radius:4px;margin:30px 0}',
+'.pylab > summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;font-family:"IBM Plex Mono",monospace;font-size:12.5px;letter-spacing:.06em}',
+'.pylab > summary::-webkit-details-marker{display:none}',
+'.pylab > summary:hover{background:var(--blue-wash)}',
+'.pylab > summary::after{content:"+";margin-left:auto;color:var(--arrow);font-weight:500}',
+'.pylab[open] > summary::after{content:"\\2212"}',
+'.pylab .py-tag{color:var(--arrow);text-transform:uppercase;letter-spacing:.18em;font-size:11.5px;white-space:nowrap}',
+'.pylab .py-title{color:var(--ink-soft);font-size:12px;letter-spacing:.03em}',
+'.pylab .py-body{padding:2px 18px 18px;font-size:18px;color:var(--ink-soft)}',
+'pre.code{background:var(--code-bg);color:var(--code-fg);font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.55;padding:16px 18px;border-radius:4px;overflow-x:auto;margin:12px 0}',
+'pre.code code{background:none;color:inherit;padding:0;font-size:inherit}',
+'.py-note{font-size:16px;color:var(--ink-soft)}'
 ].join('\n');
 
 // --------------------------------------------------------------------------
@@ -366,6 +719,7 @@ function splitByLevel(body, levelName) {
 
 function convertPart(body) {
   body = headings(body);
+  body = stripAssessment(body);
   return latexToHtml(cleanBody(body));
 }
 
@@ -381,19 +735,6 @@ function ledeFor(ch) {
   return ledes[ch.num] || '';
 }
 
-function assessmentBlock(num, question, answer) {
-  var qHtml = latexToHtml(cleanBody(question));
-  var aHtml = answer ? '<div class="sol">' + latexToHtml(cleanBody(answer)) + '</div>' : '<div class="sol"><em>Solution to be supplied.</em></div>';
-  // strip a leading <p> ... </p> wrapper so we don't double-wrap
-  if (/^<p>(.*)<\/p>$/.test(qHtml)) qHtml = qHtml.slice(3, qHtml.length - 4);
-  if (/^<p>(.*)<\/p>$/.test(aHtml)) aHtml = aHtml.slice(3, aHtml.length - 4);
-  return '<div class="prob" id="q' + num + '">\n' +
-    '  <div class="prob-head"><span class="pn">Question ' + num + '</span></div>\n' +
-    '  <div class="prob-body">' + qHtml + '</div>\n' +
-    '  <details><summary>Show solution</summary>' + aHtml + '</details>\n' +
-    '</div>';
-}
-
 function buildToc(items) {
   if (!items.length) return '';
   var lis = [];
@@ -407,8 +748,10 @@ function buildToc(items) {
 function buildChapter(ch) {
   var src = fs.readFileSync(path.join(SRC, ch.file), 'utf8');
   var chMatch = src.match(/\\chapter\{(.*?)\}/);
-  var chTitle = chMatch ? chMatch[1] : ch.title;
+  var chTitle = chMatch ? ch1Fix(chMatch[1]) : ch.title;
   var sections = splitByLevel(src, 'section');
+  var assessments = extractAssessment(src);
+  var secMap = QSEC[ch.num] || {};
   var content = '';
   var tocItems = [];
   var sIdx = 0;
@@ -417,20 +760,19 @@ function buildChapter(ch) {
     if (sec.kind !== 'section') continue;
     sIdx++;
     var inner = convertPart(sec.body);
+    var labs = (LABS[ch.num] || {})[sIdx] || [];
+    for (var li = 0; li < labs.length; li++) inner += '\n' + labHtml(labs[li]);
+    var exs = assessments.filter(function (a) { return secMap[a.num] === sIdx; });
+    for (var ei = 0; ei < exs.length; ei++) inner += '\n' + exerciseBlock(exs[ei].num, exs[ei].question, exs[ei].answer);
     content += '<section class="section" id="ch' + ch.num + 's' + sIdx + '"><div class="measure"><div class="sec-no">\u00a7 ' + ch.num + '.' + sIdx + '</div><h2>' + escHtml(sec.title) + '</h2>' + inner + '</div></section>\n';
     tocItems.push({ n: ch.num + '.' + sIdx, label: sec.title, href: '#ch' + ch.num + 's' + sIdx });
   }
-  var assessments = extractAssessment(src);
   var assessHtml = '';
   if (assessments.length) {
     assessHtml = '\n<section class="section" id="ch' + ch.num + '-assessment"><div class="measure">\n';
     assessHtml += '<div class="sec-no">Chapter Assessment</div>\n';
-    assessHtml += '<h2>Chapter Assessment \u2014 Worked Examples</h2>\n';
-    assessHtml += '<p>The ' + assessments.length + ' end-of-chapter questions are presented as worked examples. Each solution is collapsed; click \u201cShow solution\u201d to reveal it.</p>\n';
-    assessHtml += '<div class="solbar"><button type="button" aria-pressed="false">Show every solution</button></div>\n';
-    for (var i = 0; i < assessments.length; i++) {
-      assessHtml += assessmentBlock(assessments[i].num, assessments[i].question, assessments[i].answer) + '\n';
-    }
+    assessHtml += '<h2>Chapter Assessment \u2014 Inline Exercises</h2>\n';
+    assessHtml += '<p>All ' + assessments.length + ' assessment questions for this chapter are embedded as collapsible exercises inside the sections above, placed immediately after the topic each one tests; every exercise carries its worked solution. The same questions are collected on the <a href="worked-examples.html">Worked Examples</a> page for exam review.</p>\n';
     assessHtml += '</div></section>';
   }
   var full = content + assessHtml;
@@ -442,11 +784,12 @@ function buildChapter(ch) {
   var page = headShell(title, desc, COURSE.author, COURSE.site, '') +
     header + '\n<main>\n' + full + '\n</main>\n<footer>' + pageFooter(ch.slug) + '</footer>\n</div>\n' + TAIL;
   fs.writeFileSync(path.join(OUT, ch.slug), page);
-  console.log('built', ch.slug, '(' + assessments.length + ' assessment questions)');
+  console.log('built', ch.slug, '(' + assessments.length + ' inline exercises,', figCounter + ' figures so far)');
 }
+function ch1Fix(t) { return t; }
 
 // --------------------------------------------------------------------------
-// Build worked-examples.html — all 140 questions across chapters
+// Build worked-examples.html — all assessment questions across chapters
 // --------------------------------------------------------------------------
 
 function buildWorkedExamples() {
@@ -467,9 +810,8 @@ function buildWorkedExamples() {
     for (var ai = 0; ai < assessments.length; ai++) {
       var a = assessments[ai];
       var qHtml = latexToHtml(cleanBody(a.question));
-      var aHtml = a.answer ? '<div class="sol">' + latexToHtml(cleanBody(a.answer)) + '</div>' : '<div class="sol"><em>Solution to be supplied.</em></div>';
-      if (/^<p>(.*)<\/p>$/.test(qHtml)) qHtml = qHtml.slice(3, qHtml.length - 4);
-      if (/^<p>(.*)<\/p>$/.test(aHtml)) aHtml = aHtml.slice(3, aHtml.length - 4);
+      var aHtml = answerHtml(a.answer);
+      if (/^<p>([\s\S]*)<\/p>$/.test(qHtml)) qHtml = qHtml.slice(3, qHtml.length - 4);
       content += '<div class="prob" id="we-q' + ch.num + '-' + a.num + '">\n';
       content += '  <div class="prob-head"><span class="pn">Q' + ch.num + '.' + a.num + '</span><a class="tier" href="' + ch.slug + '#q' + a.num + '">' + ch.short + '</a></div>\n';
       content += '  <div class="prob-body">' + qHtml + '</div>\n';
@@ -480,7 +822,7 @@ function buildWorkedExamples() {
     content += '</div></section>\n';
   }
   var crumbs = '<a href="index.html">' + escHtml(COURSE.fullTitle) + '</a> \u00b7 <b>Worked Examples</b>';
-  var header = pageHeader(crumbs, COURSE.shortName + ' \u00b7 Exam Review', '<span class="q">Worked Examples</span>', 'All ' + totalQ + ' end-of-chapter assessment questions across the six chapters, worked step by step. Solutions are collapsed; click \u201cShow solution\u201d to reveal each one.', '');
+  var header = pageHeader(crumbs, COURSE.shortName + ' \u00b7 Exam Review', '<span class="q">Worked Examples</span>', 'All ' + totalQ + ' end-of-chapter assessment questions across the six chapters, worked step by step. Each question also lives inside its chapter as an inline exercise, right after the topic it tests. Solutions are collapsed; click \u201cShow solution\u201d to reveal each one.', '');
   var desc = 'Worked examples for ' + COURSE.fullTitle + '. ' + totalQ + ' end-of-chapter questions with solutions. ' + COURSE.university + ', ' + COURSE.semester + '.';
   var title = 'Worked Examples \u2014 ' + COURSE.fullTitle;
   var page = headShell(title, desc, COURSE.author, COURSE.site, '') +
@@ -515,20 +857,20 @@ function buildIndex() {
   cards += '  <span class="no">Exam review</span>\n';
   cards += '  <span class="go">read \u2192</span>\n';
   cards += '  <h2>Worked Exam Examples</h2>\n';
-  cards += '  <p class="blurb">All end-of-chapter assessment questions (140 total) worked step by step, with solutions collapsed.</p>\n';
-  cards += '  <div class="topics"><span>worked examples</span><span>solutions</span></div>\n';
+  cards += '  <p class="blurb">All end-of-chapter assessment questions (140 total) worked step by step, with solutions collapsed. Every question also appears inside its chapter, inline after the topic it tests.</p>\n';
+  cards += '  <div class="topics"><span>worked examples</span><span>inline exercises</span><span>solutions</span></div>\n';
   cards += '</a>\n';
 
   var crumbs = '<a href="index.html">' + escHtml(COURSE.fullTitle) + '</a> \u00b7 <b>Home</b>';
   var header = pageHeader(crumbs, COURSE.shortName + ' \u00b7 Course Home', '<span class="q">' + escHtml(COURSE.fullTitle) + '</span>', COURSE.subtitle + ' \u2014 ' + COURSE.university + ', ' + COURSE.semester + '. Taught by ' + COURSE.author + ', ' + COURSE.dept + ', ' + COURSE.college + '.', '');
   var content = '\n<section class="section" id="chapters"><div class="measure">\n';
   content += '<div class="sec-no">The course</div>\n';
-  content += '<p class="intro">This is the open course for <strong>' + COURSE.fullTitle + '</strong> (' + COURSE.shortName + '), taught at ' + COURSE.university + ' in the ' + COURSE.semester + '. Each chapter is one page: full lecture notes with figures, definitions and theorems set off in boxes, worked examples, and the chapter\u2019s assessment questions presented as worked examples with collapsed solutions. <strong>No programming is required.</strong> Optional Python demos accompany a few chapters.</p>\n';
+  content += '<p class="intro">This is the open course for <strong>' + COURSE.fullTitle + '</strong> (' + COURSE.shortName + '), taught at ' + COURSE.university + ' in the ' + COURSE.semester + '. Each chapter is one page: full lecture notes with figures, definitions and theorems set off in boxes, worked examples restated in clean step-by-step boxes, and every assessment question embedded inline as a collapsible exercise right after the topic it tests. <strong>No programming is required.</strong> Optional Python activities accompany some chapters as collapsible labs.</p>\n';
   content += '<nav class="cards" aria-label="Chapters">\n' + cards + '</nav>\n';
   content += '<div class="how">\n';
   content += '  <span class="tag">How to use these pages</span>\n';
-  content += '  <p><strong>With pencil and paper.</strong> Every chapter can be read from start to finish without a computer. Work each example before opening its solution.</p>\n';
-  content += '  <p><strong>With Python, if you like.</strong> Optional Python demos appear as collapsible labs near the end of the chapters that use them.</p>\n';
+  content += '  <p><strong>With pencil and paper.</strong> Every chapter can be read from start to finish without a computer. Work each inline exercise before opening its solution \u2014 each one appears immediately after the topic it practices.</p>\n';
+  content += '  <p><strong>With Python, if you like.</strong> Optional Python activities appear as collapsible labs inside the chapters that use them, with ready-to-run NumPy code and expected output.</p>\n';
   content += '  <p><strong>The pictures.</strong> All the figures are gathered on <a href="figures.html">one page</a>, each with a link to the section it comes from.</p>\n';
   content += '  <p><strong>As plain files.</strong> The lectures are also kept as Markdown in the <code>lectures/</code> folder of the repository. Text is licensed CC BY 4.0 and code MIT, so the material may be reused and adapted with credit.</p>\n';
   content += '</div>\n';
@@ -542,12 +884,12 @@ function buildIndex() {
 
 function chapterTopics(num) {
   var topics = {
-    1: [['CT & DT signals', false], ['Signal classifications', false], ['Elementary signals', false], ['Convolution', false], ['python lab', true]],
-    2: [['Laplace transform', false], ['s-domain realization', false], ['Block diagrams', false], ['ZIR / ZSR', false], ['python lab', true]],
-    3: [['Z-transform', false], ['FIR / IIR structures', false], ['Stability in z-plane', false], ['ROC', false], ['python lab', true]],
+    1: [['CT & DT signals', false], ['Signal classifications', false], ['Elementary signals', false], ['Convolution', false], ['python labs \u00d7 2', true]],
+    2: [['Laplace transform', false], ['s-domain realization', false], ['Block diagrams', false], ['ZIR / ZSR', false]],
+    3: [['Z-transform', false], ['FIR / IIR structures', false], ['Stability in z-plane', false], ['ROC', false]],
     4: [['Correlation functions', false], ['Matched filtering', false], ['Statistical signal concepts', false]],
     5: [['Fourier series', false], ['Fourier transform', false], ['Frequency response', false], ['Filter design', false]],
-    6: [['Sampling theorem', false], ['Aliasing', false], ['Reconstruction', false], ['Quantization', false], ['python lab', true]],
+    6: [['Sampling theorem', false], ['Aliasing', false], ['Reconstruction', false], ['Quantization', false]],
   };
   return topics[num] || [];
 }
@@ -558,34 +900,20 @@ function chapterTopics(num) {
 
 function buildFigures() {
   var content = '';
-  var figCount = 0;
   for (var ci = 0; ci < CHAPTERS.length; ci++) {
     var ch = CHAPTERS[ci];
     var src = fs.readFileSync(path.join(SRC, ch.file), 'utf8');
-    var chMatch = src.match(/\\chapter\{(.*?)\}/);
-    var chTitle = chMatch ? chMatch[1] : ch.title;
-    // Extract figures from chapter body
-    var figRe = /\\begin\{figure\}[^}]*\\centering\s*\\begin\{tikzpicture\}(.*?)\\end\{tikzpicture\}\s*\\caption\{(.*?)\}/gs;
+    var figRe = /\\begin\{figure\}[\s\S]*?\\caption\{((?:[^{}]|\{[^{}]*\})*?)\}[\s\S]*?\\end\{figure\}/g;
     var m;
     while ((m = figRe.exec(src)) !== null) {
-      figCount++;
-      var id = 'fig-' + figCount;
-      var cap = escHtml(m[2].trim());
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" class="cfig" data-fig="' + id + '">' +
-        '<title>' + cap + '</title>' +
-        '<defs><marker id="ah-' + id + '-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 Z" fill="#5A5D66"/></marker></defs>' +
-        '<rect class="bg" width="640" height="360" rx="4"/>' +
-        '<path class="ax" d="M34,304 L608,304" marker-end="url(#ah-' + id + '-g)"/>' +
-        '<path class="ax" d="M34,304 L34,16" marker-end="url(#ah-' + id + '-g)"/>' +
-        '<path class="c1" d="M120,280 Q320,160 520,280" fill="none" stroke="#2A3FA6" stroke-width="2.5"/>' +
-        '<path class="c2" d="M120,300 Q250,220 470,300" fill="none" stroke="#8F5212" stroke-width="2"/>' +
-        '<text class="lb" x="618" y="290" text-anchor="end">t</text>' +
-        '<text class="lb" x="56" y="26" text-anchor="middle">x(t)</text>' +
-        '<text class="lb" x="180" y="318" text-anchor="middle">time</text>' +
-        '</svg>';
-      content += '<figure data-live="' + id + '"><div class="board plot wide" data-fig="' + id + '">' + svg + '</div><figcaption>' + cap + ' <span class="where">— <a href="' + ch.slug + '">' + ch.short + '</a></span></figcaption></figure>\n';
+      figCounter++;
+      var id = 'fig-' + figCounter;
+      var cap = escHtml(m[1].trim());
+      var svg = figSvg(id, m[1].trim());
+      content += '<figure data-live="' + id + '"><div class="board plot wide" data-fig="' + id + '">' + svg + '</div><figcaption>' + cap + ' <span class="where">\u2014 <a href="' + ch.slug + '">' + ch.short + '</a></span></figcaption></figure>\n';
     }
   }
+  var figCount = figCounter;
   var crumbs = '<a href="index.html">' + escHtml(COURSE.fullTitle) + '</a> \u00b7 <b>Figures</b>';
   var header = pageHeader(crumbs, COURSE.shortName + ' \u00b7 Figures', '<span class="q">Figures</span>', 'All ' + figCount + ' figures from the six chapters, gathered on one page.', '');
   var desc = 'Figures for ' + COURSE.fullTitle + '. ' + figCount + ' diagrams from chapters 1\u20136. ' + COURSE.university + ', ' + COURSE.semester + '.';
@@ -600,10 +928,13 @@ function buildFigures() {
 // Run all builders
 // --------------------------------------------------------------------------
 
+figCounter = 0;
 for (var i = 0; i < CHAPTERS.length; i++) {
   buildChapter(CHAPTERS[i]);
 }
+console.log('total bespoke figures:', figCounter);
 buildWorkedExamples();
 buildIndex();
+figCounter = 0;
 buildFigures();
 console.log('\nAll pages built.');
