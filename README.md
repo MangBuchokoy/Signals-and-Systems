@@ -1,7 +1,7 @@
 # Signals and Systems — Signal, Spectra, and Signal Processing
 
 **Author:** Engr. Rommel G. Gadia  
-**Repository:** `PLACEHOLDER/Signals-and-Systems`  
+**Repository:** `MangBuchokoy/Signals-and-Systems`  
 **License:** CC BY 4.0 (text/curriculum) | MIT License (Python code)
 
 A course module for undergraduate Electronics Engineering students, taught at the
