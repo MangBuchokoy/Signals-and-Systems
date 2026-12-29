@@ -246,3 +246,17 @@ html.js .board.draw .cfig .dr{animation:figdraw 1.2s ease-out forwards}
 pre.code{background:var(--code-bg);color:var(--code-fg);font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.55;padding:16px 18px;border-radius:4px;overflow-x:auto;margin:12px 0}
 pre.code code{background:none;color:inherit;padding:0;font-size:inherit}
 .py-note{font-size:16px;color:var(--ink-soft)}
+
+/* ---------- OBTL tables (home page) ---------- */
+.section h4{font-family:"Fraunces",Georgia,serif;font-size:19px;font-weight:600;margin:1.8em 0 .5em;color:var(--ink)}
+.tblwrap{overflow-x:auto;margin:20px 0}
+table.obtl{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5;background:#fff}
+.obtl th,.obtl td{border:1px solid var(--rule);padding:9px 12px;text-align:left;vertical-align:top}
+.obtl th{background:var(--blue-wash);font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:500;white-space:nowrap}
+.obtl .mid{width:34px;min-width:34px;text-align:center;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--arrow)}
+.obtl .smallcell{font-size:14.5px;color:var(--ink-soft)}
+.obtl-note{font-size:15px;color:var(--ink-faint)}
+@media (max-width:560px){
+  .obtl{font-size:14px}
+  .obtl th,.obtl td{padding:7px 9px}
+}

@@ -691,7 +691,17 @@ var CSS = [
 '.pylab .py-body{padding:2px 18px 18px;font-size:18px;color:var(--ink-soft)}',
 'pre.code{background:var(--code-bg);color:var(--code-fg);font-family:"IBM Plex Mono",monospace;font-size:13.5px;line-height:1.55;padding:16px 18px;border-radius:4px;overflow-x:auto;margin:12px 0}',
 'pre.code code{background:none;color:inherit;padding:0;font-size:inherit}',
-'.py-note{font-size:16px;color:var(--ink-soft)}'
+'.py-note{font-size:16px;color:var(--ink-soft)}',
+/* ---------- OBTL tables (home page) ---------- */
+'.section h4{font-family:"Fraunces",Georgia,serif;font-size:19px;font-weight:600;margin:1.8em 0 .5em;color:var(--ink)}',
+'.tblwrap{overflow-x:auto;margin:20px 0}',
+'table.obtl{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5;background:#fff}',
+'.obtl th,.obtl td{border:1px solid var(--rule);padding:9px 12px;text-align:left;vertical-align:top}',
+'.obtl th{background:var(--blue-wash);font-family:"IBM Plex Mono",monospace;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:500;white-space:nowrap}',
+'.obtl .mid{width:34px;min-width:34px;text-align:center;font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--arrow)}',
+'.obtl .smallcell{font-size:14.5px;color:var(--ink-soft)}',
+'.obtl-note{font-size:15px;color:var(--ink-faint)}',
+'@media (max-width:560px){.obtl{font-size:14px}.obtl th,.obtl td{padding:7px 9px}}'
 ].join('\n');
 
 // --------------------------------------------------------------------------
@@ -865,7 +875,7 @@ function buildIndex() {
   var header = pageHeader(crumbs, COURSE.shortName + ' \u00b7 Course Home', '<span class="q">' + escHtml(COURSE.fullTitle) + '</span>', COURSE.subtitle + ' \u2014 ' + COURSE.university + ', ' + COURSE.semester + '. Taught by ' + COURSE.author + ', ' + COURSE.dept + ', ' + COURSE.college + '.', '');
   var content = '\n<section class="section" id="chapters"><div class="measure">\n';
   content += '<div class="sec-no">The course</div>\n';
-  content += '<p class="intro">This is the open course for <strong>' + COURSE.fullTitle + '</strong> (' + COURSE.shortName + '), taught at ' + COURSE.university + ' in the ' + COURSE.semester + '. Each chapter is one page: full lecture notes with figures, definitions and theorems set off in boxes, worked examples restated in clean step-by-step boxes, and every assessment question embedded inline as a collapsible exercise right after the topic it tests. <strong>No programming is required.</strong> Optional Python activities accompany some chapters as collapsible labs.</p>\n';
+  content += '<p class="intro">This is the open course for <strong>' + COURSE.fullTitle + '</strong> (' + COURSE.shortName + '), taught at ' + COURSE.university + ' in the ' + COURSE.semester + '. Each chapter is one page: full lecture notes with figures, definitions and theorems set off in boxes, worked examples restated in clean step-by-step boxes, and every assessment question embedded inline as a collapsible exercise right after the topic it tests. <strong>No programming is required.</strong> Optional Python activities accompany some chapters as collapsible labs. The complete <a href="#obtl">OBTL plan</a> \u2014 outcomes, curriculum map, and the 18-week coverage \u2014 follows the chapter cards.</p>\n';
   content += '<nav class="cards" aria-label="Chapters">\n' + cards + '</nav>\n';
   content += '<div class="how">\n';
   content += '  <span class="tag">How to use these pages</span>\n';
@@ -875,6 +885,7 @@ function buildIndex() {
   content += '  <p><strong>As plain files.</strong> The lectures are also kept as Markdown in the <code>lectures/</code> folder of the repository. Text is licensed CC BY 4.0 and code MIT, so the material may be reused and adapted with credit.</p>\n';
   content += '</div>\n';
   content += '</div></section>\n';
+  content += obtlSection();
 
   var page = headShell(COURSE.fullTitle, COURSE.subtitle + ' — ' + COURSE.university + ', ' + COURSE.semester, COURSE.author, COURSE.site, 'home') +
     header + '\n<main>\n' + content + '\n</main>\n<footer>' + pageFooter('index.html') + '</footer>\n</div>\n' + TAIL;
@@ -892,6 +903,183 @@ function chapterTopics(num) {
     6: [['Sampling theorem', false], ['Aliasing', false], ['Reconstruction', false], ['Quantization', false]],
   };
   return topics[num] || [];
+}
+
+// --------------------------------------------------------------------------
+// OBTL plan — rendered on the home page (index.html)
+// --------------------------------------------------------------------------
+
+function poMarks(label, marks) {
+  var letters = 'abcdefghijklm';
+  var s = '<tr><td>' + label + '</td>';
+  for (var i = 0; i < letters.length; i++) {
+    s += '<td class="mid">' + (marks[letters[i]] || '') + '</td>';
+  }
+  return s + '</tr>';
+}
+
+function obtlSection() {
+  var TLA = 'Class discussion face-to-face and online classes using MS Teams/Zoom/other meeting platforms; reading assignment; asynchronous video lectures.';
+  var ASSESS = 'Coursework; quiz.';
+  function cov(week, co, rows) {
+    var n = rows.length, s = '';
+    for (var i = 0; i < n; i++) {
+      s += '<tr>';
+      if (i === 0) {
+        s += '<td rowspan="' + n + '"><strong>' + week + '</strong></td>';
+        s += '<td rowspan="' + n + '" class="mid">' + co + '</td>';
+      }
+      s += '<td>' + rows[i][0] + '</td><td>' + rows[i][1] + '</td>';
+      if (i === 0) {
+        s += '<td rowspan="' + n + '" class="smallcell">' + TLA + '</td>';
+        s += '<td rowspan="' + n + '" class="smallcell">' + ASSESS + '</td>';
+      }
+      s += '</tr>';
+    }
+    return s;
+  }
+
+  var s = '';
+  s += '\n<section class="section" id="obtl"><div class="measure">\n';
+  s += '<div class="sec-no">Outcomes-Based Teaching and Learning</div>\n';
+  s += '<h2>OBTL Plan \u2014 ECEP353</h2>\n';
+  s += '<p class="intro">The official Outcomes-Based Teaching and Learning plan for this course: the university and program context, the course outcomes and their program-outcome mapping, the 18-week coverage, references, and course policies.</p>\n';
+
+  // I. University information
+  s += '<h3>I. University Information</h3>\n';
+  s += '<div class="box"><span class="tag">Vision of the University</span><p>A globally competitive university recognized for excellence in sciences and emerging technologies.</p></div>\n';
+  s += '<div class="box"><span class="tag">Mission of the University</span><p>TSU shall develop highly competitive and empowered human resources fostering responsive global education, future-proof research culture, inclusive and relevant extension programs, and sustainable production projects.</p></div>\n';
+  s += '<div class="box amber"><span class="tag">Core Values</span><p><strong>T</strong> \u2014 Truth in words, action, and character<br><strong>S</strong> \u2014 Service with excellence and compassion<br><strong>U</strong> \u2014 Unity in diversity</p></div>\n';
+  s += '<div class="box"><span class="tag">Strategic Directions \u2014 SOAR HIGHER</span><p>'
+    + '<strong>S</strong> \u2014 Sustainable student support programs to improve access to quality education to become globally competitive.<br>'
+    + '<strong>O</strong> \u2014 Outstanding international reputation and visibility through Academic and Research Exchanges.<br>'
+    + '<strong>A</strong> \u2014 Assurance of quality and excellence through accreditation, assessment, and certification with global standards.<br>'
+    + '<strong>R</strong> \u2014 Rigorous Development Programs for executives, faculty, staff, and students.<br>'
+    + '<strong>H</strong> \u2014 Highly responsive and innovative Research Development and Extension programs.<br>'
+    + '<strong>I</strong> \u2014 Investment on modern Infrastructures, facilities, and equipment to ensure inclusive and responsive delivery of services to clients and stakeholders.<br>'
+    + '<strong>G</strong> \u2014 Good governance, management, and accountability characterized by Truth, Service, and Unity.<br>'
+    + '<strong>H</strong> \u2014 Harness active partnerships and collaboration with the local and international community.<br>'
+    + '<strong>E</strong> \u2014 Enhanced Production through Sustainable Income Generating Projects.<br>'
+    + '<strong>R</strong> \u2014 Responsive, Innovative, and Industry-based Curricula and Instruction.</p></div>\n';
+
+  // II. Program information
+  s += '<h3>II. Program Information</h3>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th style="width:210px">Item</th><th>Detail</th></tr>'
+    + '<tr><td>Name of Program</td><td>Bachelor of Science in Electronics Engineering</td></tr>'
+    + '<tr><td>CMO Reference</td><td>CHED Memorandum Order No. 101, s. 2017</td></tr>'
+    + '<tr><td>BOR Approval</td><td>Board Resolution No. 42, s. 2001</td></tr>'
+    + '<tr><td>Date of Approval</td><td>August 21, 2001</td></tr>'
+    + '</table></div>\n';
+  s += '<h4>Program Educational Objectives</h4>\n';
+  s += '<p>Three to five years after graduation, the Bachelor of Science in Electronics Engineering graduates:</p>\n';
+  s += '<ol><li>Will be able to integrate the required technical knowledge of Electronics Engineering principles that will allow them to be immediately competitive in industry or in graduate work while providing the best opportunity for achieving their full potential;</li>'
+    + '<li>Will be able to join established private or government agencies in the Philippines or abroad and gradually obtain leadership positions.</li></ol>\n';
+  s += '<p>Both objectives support the University Mission.</p>\n';
+  s += '<h4>Program Outcomes and their relationship to the Program Educational Objectives</h4>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th>Program Outcome</th><th class="mid">PEO a</th><th class="mid">PEO b</th></tr>'
+    + poMarks('a. apply knowledge of mathematics and science to solve engineering problems', { a: '/' })
+    + poMarks('b. design and conduct experiments, as well as to analyze and interpret data', { a: '/' })
+    + poMarks('c. design a system, component, or process to meet desired needs within realistic constraints such as economic, environmental, social, political, ethical, health and safety, manufacturability, and sustainability, in accordance with standards', { a: '/', b: '/' })
+    + poMarks('d. function on multidisciplinary teams', { a: '/' })
+    + poMarks('e. identify, formulate, and solve engineering problems', { a: '/' })
+    + poMarks('f. apply professional and ethical responsibility', { a: '/' })
+    + poMarks('g. communicate effectively', { a: '/' })
+    + poMarks('h. identify the impact of engineering solutions in a global, economic, environmental, and societal context', { a: '/' })
+    + poMarks('i. recognize the need for, and an ability to engage in life-long learning', { a: '/' })
+    + poMarks('j. apply knowledge of contemporary issues', { a: '/' })
+    + poMarks('k. use techniques, skills, and modern engineering tools necessary for engineering practice', { a: '/' })
+    + poMarks('l. apply knowledge in engineering and management principles as a member and leader in a team, to manage projects and in multidisciplinary environments', { b: '/' })
+    + poMarks('m. understand at least one specialized field of Electronics Engineering practice', { a: '/', b: '/' })
+    + '</table></div>\n';
+  s += '<h4>Curriculum Map \u2014 Program Outcomes and Level of Emphasis</h4>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th>Course Code</th><th>Course Title</th><th class="mid">a</th><th class="mid">b</th><th class="mid">c</th><th class="mid">d</th><th class="mid">e</th><th class="mid">f</th><th class="mid">g</th><th class="mid">h</th><th class="mid">i</th><th class="mid">j</th><th class="mid">k</th><th class="mid">l</th><th class="mid">m</th></tr>'
+    + poMarks('ECEP353 \u00b7 Signal, Spectra, and Signal Processing', { a: 'E', b: 'E', e: 'E', i: 'E' })
+    + poMarks('ECEP351L \u00b7 Signal, Spectra, and Signal Processing Laboratory', { c: 'E', g: 'D', k: 'E', l: 'E' })
+    + '</table></div>\n';
+  s += '<p class="obtl-note">Legend: <strong>(I)</strong> Introductory \u2014 an introductory course to an outcome \u00b7 <strong>(E)</strong> Enabling \u2014 a course that strengthens the outcome \u00b7 <strong>(D)</strong> Demonstrative \u2014 a course demonstrating an outcome.</p>\n';
+
+  // III. Course information
+  s += '<h3>III. Course Information</h3>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th style="width:210px">Item</th><th>Detail</th></tr>'
+    + '<tr><td>Course Code</td><td>ECEP353</td></tr>'
+    + '<tr><td>Course Title</td><td>Signal, Spectra, and Signal Processing</td></tr>'
+    + '<tr><td>Course Description</td><td>Fourier transform; z transform; convolution; FIR filters; IIR filters; random signal analysis; correlation functions; DFT; FFT; spectral analysis; applications of signal processing to speech, image, etc.</td></tr>'
+    + '<tr><td>Pre-requisite</td><td>ECEP223, and ECEP221L</td></tr>'
+    + '<tr><td>Co-requisite</td><td>ECEP351L</td></tr>'
+    + '<tr><td>Credit Units</td><td>3 lecture units</td></tr>'
+    + '<tr><td>No. of Hours/Week</td><td>3 hours per week</td></tr>'
+    + '</table></div>\n';
+  s += '<h4>Course Outcomes and their relationship to the Program Outcomes</h4>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th>Course Outcome</th><th class="mid">a</th><th class="mid">b</th><th class="mid">c</th><th class="mid">d</th><th class="mid">e</th><th class="mid">f</th><th class="mid">g</th><th class="mid">h</th><th class="mid">i</th><th class="mid">j</th><th class="mid">k</th><th class="mid">l</th><th class="mid">m</th></tr>'
+    + poMarks('<strong>CO1</strong> \u2014 Conceptualize signals, spectra, and signal processing systems.', { b: 'E', k: 'E' })
+    + poMarks('<strong>CO2</strong> \u2014 Analyze signals, spectra, and signal processing systems.', { a: 'E', e: 'E', i: 'E' })
+    + poMarks('<strong>CO3</strong> \u2014 Design signals, spectra, and signal processing systems.', { b: 'E', k: 'E' })
+    + '</table></div>\n';
+
+  // IV. Course coverage
+  s += '<h3>IV. Course Coverage</h3>\n';
+  s += '<div class="tblwrap"><table class="obtl">'
+    + '<tr><th style="width:74px">Week</th><th style="width:60px">CO</th><th style="width:44%">Topics</th><th style="width:30%">Learning Outcomes</th><th style="width:16%">Teaching and Learning Activities</th><th style="width:13%">Assessment</th></tr>';
+  s += cov('1\u20135', 'CO1', [
+    ['Orientation; discussion of course goals and expected outcomes; discussion of course policies, grading system', 'Understand course structure, outcomes, and expectations. Define basic signal and system concepts.'],
+    ['Classification of Signals (Continuous-time vs Discrete-time, Periodic, Aperiodic, Energy, Power, Even, Odd)', 'Classify signals (CT/DT, periodic, aperiodic, energy/power, even/odd).'],
+    ['Basic Signal Operations (time shifting, scaling, and reversal \u2014 addition, multiplication); Elementary Signals (unit step, impulse, ramp, exponential, sinusoidal)', 'Perform signal operations (shift, scale, reverse, addition, multiplication). Sketch and understand unit signals.'],
+    ['Classification of Systems (Linear/Nonlinear, Time-Invariant/Variant, Causal/Non-Causal, Stable/Unstable); System Representation; Interconnection of systems; Properties of systems', 'Classify systems (linear/nonlinear, causal, stable, etc.). Represent systems with interconnections and block diagrams.'],
+    ['LTI System Implementation and Reduction: Impulse Response of LTI Systems; Convolution: Integral (CT) and Sum (DT); Step Response; Properties of Convolution', 'Derive impulse and step response; perform convolution (CT and DT). Analyze convolution properties.'],
+    ['<strong>Quiz No. 1</strong>', '\u2014'],
+  ]);
+  s += cov('6\u20138', 'CO2', [
+    ['Block Diagram Representation of Systems; Reduction Techniques for System Realization', 'Use block diagrams and reduction techniques for LTI system realization.'],
+    ['Differential Equation and Laplace Transform: Modeling Continuous-Time Systems with Differential Equations; Zero-Input and Zero-State Responses; Unit Impulse Response and System Behavior', 'Model CT systems using differential equations; understand zero-input/zero-state responses.'],
+    ['Introduction to Laplace Transform; Properties and Region of Convergence (ROC); Solving Differential and Integro-Differential Equations; Transfer Function and System Analysis via Laplace Transform', 'Use Laplace transform to solve differential equations and analyze system behavior.'],
+  ]);
+  s += cov('9', 'CO2', [['<strong>Quiz No. 2</strong>', '\u2014']]);
+  s += cov('10\u201314', 'CO2', [
+    ['Difference Equation: Modeling Discrete-Time Systems using Difference Equations; FIR and IIR Filter Structures; Recursive vs Non-Recursive Systems', 'Model DT systems using difference equations. Differentiate FIR/IIR and recursive/non-recursive systems.'],
+    ['Stability and Initial Conditions', 'Analyze stability and initial conditions in recursive systems. Identify filter structures.'],
+    ['Z-Transform: Definition, Properties, and ROC; Inverse Z-Transform Techniques; System Representation in Z-domain; Pole-Zero Plots and System Behavior; Pole-Zero-Gain Filter Representation', 'Apply Z-transform, inverse Z, and ROC concepts. Analyze systems with poles, zeros, and gain. Interpret pole-zero plots and use Z-domain methods for filter and system design.'],
+    ['Convolution and Correlation: Time and Frequency Domain Convolution; Cross-Correlation and Auto-Correlation; Properties and Signal Detection Applications', 'Analyze convolution in time/frequency domains; apply auto/cross-correlation for signal detection.'],
+    ['<strong>Quiz No. 3</strong>', '\u2014'],
+  ]);
+  s += cov('15\u201317', 'CO3', [
+    ['Fourier Analysis: Series and Transform \u2014 Fourier Series for CT and DT Periodic Signals; Fourier Transform for CT and DT Aperiodic Signals; Key Properties and Signal Representation; Applications in Signal and System Analysis', 'Represent periodic signals with Fourier series; interpret harmonic content and frequency domain behavior. Use Fourier transform to analyze aperiodic signals; apply properties in system analysis.'],
+    ['System and Frequency Response: Frequency Response of LTI Systems; Bode Plots and Filter Characteristics; FIR/IIR Filtering; Design and Comparison (Ideal vs Realizable Filters); Low-pass, High-pass, Band-pass, Band-stop Filters', 'Evaluate system frequency response using Bode plots. Design FIR/IIR filters and compare ideal vs realizable filters.'],
+    ['<strong>Quiz No. 4</strong>', '\u2014'],
+  ]);
+  s += cov('18', 'CO1\u2013CO3', [
+    ['Final term student performance evaluation', '\u2014'],
+  ]);
+  s += '</table></div>\n';
+
+  // V. References
+  s += '<h3>V. References</h3>\n';
+  s += '<ol><li>Oppenheim, A. &amp; Willsky, A. <em>Signals and Systems</em>, 2nd Edition, Prentice-Hall (1983).</li>'
+    + '<li>Mandal, M. &amp; Asif, A. <em>Continuous and Discrete Time Signals and Systems</em>, 1st Edition (2007).</li>'
+    + '<li>Reading Module for Signals, Spectra and Signal Processing.</li>'
+    + '<li>On-line and electronic resources: university-subscribed databases (Perlego and AccessEngineering).</li></ol>\n';
+
+  // Life-long learning
+  s += '<h3>Life-Long Learning Opportunities</h3>\n';
+  s += '<div class="box"><p>Students are encouraged to explore further developments in signals and systems and their broad applications in engineering and technology. Opportunities to learn independently or with the guidance of a professor in areas such as digital signal processing, control systems, communication technologies, biomedical signal analysis, and signal-based machine learning will strengthen students\u2019 analytical and design skills relevant to industry and research. Additional topics like system modeling, filter design, time-frequency analysis, and real-time signal processing can also be pursued through guided projects, self-paced online courses, or certification programs. Proficiency certifications and practical training modules offered by IEEE, MATLAB Academy, and platforms such as Coursera and edX may be introduced to students who wish to gain specialized skills or are preparing for roles in highly technical or research-based environments. These resources aim to maintain a strong connection between academic theory and real-world application, equipping students with advanced competencies needed in the evolving fields of electronics, data science, robotics, and artificial intelligence.</p></div>\n';
+
+  // Course policies
+  s += '<h3>Course Policies</h3>\n';
+  s += '<p><em>(Policies may vary based on the Instructor\u2019s or Professor\u2019s mandate consistent with TSU policies.)</em></p>\n';
+  s += '<ol>'
+    + '<li>Classes are held in a face-to-face modality except for online classes scheduled by the Office of the Vice President for Academic Affairs.</li>'
+    + '<li>Course requirements must be submitted following the scheduled due dates. Failure to submit assessment items on time will result in a reduced score for the respective assessment item.</li>'
+    + '<li>Students who miss quizzes or term exams for valid reasons will be given an alternative version of the assessment. The content of these make-up exams may differ from the original.</li>'
+    + '<li>All cases of academic dishonesty will be dealt with in accordance with university rules on cheating, as stated in the 2024 Student Manual, Chapter 7, C, Sec. 9.1.b and the TSU Code (Book IV, Chapter III, Article 217, Section 1, a).</li>'
+    + '<li>University regulations regarding attendance and punctuality will be strictly enforced, as outlined in the 2024 Student Manual, Chapter 4, A, and the TSU Code (Book III, Chapter V, Article 153).</li>'
+    + '<li>Students must resolve incomplete grades within one year of receiving them.</li>'
+    + '</ol>\n';
+  s += '</div></section>';
+  return s;
 }
 
 // --------------------------------------------------------------------------
