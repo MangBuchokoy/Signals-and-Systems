@@ -9,9 +9,12 @@
 "use strict";
 
 /* ---------- tiny helpers ---------- */
+function escXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 function T(x, y, t, anchor, cls) {
   return '<text class="' + (cls || 'lb') + '" x="' + x + '" y="' + y + '"' +
-    (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + t + '</text>';
+    (anchor ? ' text-anchor="' + anchor + '"' : '') + '>' + escXml(t) + '</text>';
 }
 function P(cls, d) { return '<path class="' + cls + '" d="' + d + '"/>'; }
 function AX(id, x1, y1, x2, y2) {
