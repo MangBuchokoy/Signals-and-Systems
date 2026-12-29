@@ -1,12 +1,12 @@
 # Signals and Systems — Signal, Spectra, and Signal Processing
 
 **Author:** Engr. Rommel G. Gadia  
-**Repository:** `PLACEHOLDER/Signals-and-Systems`  
+**Repository:** `MangBuchokoy/Signals-and-Systems`  
 **License:** CC BY 4.0 (text/curriculum) | MIT License (Python code)
 
 A course module for undergraduate Electronics Engineering students, taught at the
 College of Engineering, Tarlac State University (Tarlac City, Philippines), 1st
-Semester of Academic Year 2025–2026.
+Semester of Academic Year 2024-2025 and 2025–2026.
 
 The module progresses from the fundamental properties of continuous-time signals
 to the frequency-domain architectures of discrete-time systems:
@@ -20,13 +20,11 @@ to the frequency-domain architectures of discrete-time systems:
 
 It is published in two forms that are kept in step:
 
-- **As a web site**, one page per chapter, in the same design family as the
-  [Tarlac IMPACT Lab](https://github.com/PLACEHOLDER/tarlac-impact-lab) site:
-  the lectures, with boxed definitions and theorems, worked examples and
+- **As a web site**: The lectures, with boxed definitions and theorems, worked examples and
   figures; the chapter assessment questions converted to worked examples with
   collapsed solutions; and optional Python demos. Start at [`index.html`](index.html);
   once GitHub Pages is switched on (see below) the site is at
-  <https://PLACEHOLDER.github.io/Signals-and-Systems/>.
+  <https://MangBuchokoy.github.io/Signals-and-Systems/>.
 - **As plain files**: the lectures, exercises and solutions as GitHub-flavoured
   Markdown (every formula renders on github.com).
 
@@ -242,7 +240,7 @@ README.md                        this file
 
 The site is plain static HTML at the repository root. In the repository settings
 choose **Pages → Deploy from a branch → main / (root)** and the course will be
-served at <https://PLACEHOLDER.github.io/Signals-and-Systems/>.
+served at <https://MangBuchokoy.github.io/Signals-and-Systems/>.
 
 The `.nojekyll` file is included so GitHub Pages serves the HTML files directly
 without Jekyll processing.
